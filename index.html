@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<title>Demo Puzzle Musicale - 10 Frammenti</title>
+<style>
+  body { font-family: sans-serif; padding: 20px; }
+  canvas { border: 1px solid #ccc; display: block; margin-top: 20px; }
+  button { margin: 3px; padding: 6px 10px; }
+</style>
+</head>
+<body>
+<h1>Demo Puzzle Musicale - 10 Frammenti</h1>
+<p>Clicca sui bottoni per simulare la scansione dei QR code</p>
+
+<!-- Bottoni per sbloccare i frammenti -->
+<div id="buttons"></div>
+<button onclick="resetPuzzle()">Reset</button>
+
+<!-- Canvas per waveform -->
+<canvas id="waveCanvas" width="800" height="150"></canvas>
+<br>
+<button onclick="playTrack()">Play</button>
+
+<!-- Audio del brano -->
+<audio id="audioPlayer" src="audio.mp3" preload="auto"></audio>
+
+<script>
+const canvas = document.getElementById('waveCanvas');
+const ctx = canvas.getContext('2d');
+const audio = document.getElementById('audioPlayer');
+
+// Frammenti: 201 secondi divisi in 10 parti ≈ 20,1s ciascuno
+const fragmentDuration = 201 / 10; // 20.1s
+const fragmentColors = ['#e6194b','#3cb44b','#ffe119','#4363d8','#f58231','#911eb4','#46f0f0','#f032e6','#bcf60c','#fabebe'];
+
+const fragments = [];
+for(let i=0;i<10;i++){
+  fragments.push({
+    id: i,
+    unlocked: false,
+    start: i*fragmentDuration,
+    end: (i+1)*fragmentDuration,
+    color: fragmentColors[i]
+  });
+}
+
+// Genera waveform casuale
+let waveform = [];
+const barsPerFragment = 20;  
+const totalBars = fragments.length * barsPerFragment;
+for(let i=0;i<totalBars;i++){
+  waveform.push(Math.random()*100 + 20);
+}
+
+// Disegna waveform
+function drawWave(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  const barWidth = canvas.width / totalBars;
+  for(let i=0;i<totalBars;i++){
+    const fragIndex = Math.floor(i/barsPerFragment);
+    const frag = fragments[fragIndex];
+    ctx.fillStyle = frag.unlocked ? frag.color : 'gray';
+    ctx.fillRect(i*barWidth, canvas.height - waveform[i], barWidth-2, waveform[i]);
+  }
+}
+
+// Crea dinamicamente i bottoni
+const buttonsDiv = document.getElementById('buttons');
+fragments.forEach(f=>{
+  const btn = document.createElement('button');
+  btn.innerText = 'QR ' + (f.id+1);
+  btn.onclick = ()=>{unlockFragment(f.id)};
+  buttonsDiv.appendChild(btn);
+});
+
+// Sblocca frammento
+function unlockFragment(id){
+  fragments[id].unlocked = true;
+  drawWave();
+}
+
+// Reset puzzle
+function resetPuzzle(){
+  fragments.forEach(f=>f.unlocked=false);
+  drawWave();
+  audio.pause();
+  audio.currentTime = 0;
+}
+
+// Play solo frammenti sbloccati
+function playTrack(){
+  const activeFragments = fragments.filter(f=>f.unlocked);
+  if(activeFragments.length===0){
+    alert('Sblocca almeno un frammento!');
+    return;
+  }
+
+  let currentIndex = 0;
+  audio.currentTime = activeFragments[currentIndex].start;
+  audio.play();
+
+  const interval = setInterval(()=>{
+    let currentTime = audio.currentTime;
+    let frag = activeFragments[currentIndex];
+    if(currentTime >= frag.end){
+      currentIndex++;
+      if(currentIndex < activeFragments.length){
+        audio.currentTime = activeFragments[currentIndex].start;
+      } else {
+        audio.pause();
+        clearInterval(interval);
+      }
+    }
+  },50);
+}
+
+// Iniziale
+drawWave();
+</script>
+</body>
+</html>
